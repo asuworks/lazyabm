@@ -1,0 +1,594 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abm-factory.org/schemas/stage1_design_output.schema.json",
+  "title": "ABM Design Specification",
+  "description": "Output of Stage 1 (Design) and input to Stage 2 (Build). Maps directly to ODD elements 1-4 (Overview + Design Concepts) with additional metadata for the build stage.",
+  "type": "object",
+  "required": ["project_meta", "purpose_and_patterns", "entities", "process_overview", "design_concepts"],
+  "properties": {
+
+    "project_meta": {
+      "description": "Metadata envelope that travels through all stages.",
+      "type": "object",
+      "required": ["model_name", "version", "domain", "created_at", "authors"],
+      "properties": {
+        "model_name": { "type": "string" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "domain": {
+          "type": "string",
+          "description": "Primary scientific domain (e.g., 'ecology', 'organizational-theory', 'hydrology', 'archaeology')"
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Cross-domain tags for searchability (e.g., ['spatial', 'decision-making', 'network'])"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "role"],
+            "properties": {
+              "name": { "type": "string" },
+              "role": {
+                "type": "string",
+                "enum": ["domain-scientist", "modeler", "developer", "reviewer"]
+              },
+              "affiliation": { "type": "string" }
+            }
+          }
+        },
+        "source_materials": {
+          "type": "array",
+          "description": "Papers, datasets, or prior models that inform this design.",
+          "items": {
+            "type": "object",
+            "required": ["type", "description"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["paper", "dataset", "prior-model", "code", "verbal-description", "field-notes"]
+              },
+              "citation": { "type": "string" },
+              "description": { "type": "string" },
+              "uri": { "type": "string", "format": "uri" }
+            }
+          }
+        },
+        "odd_protocol_version": {
+          "type": "string",
+          "default": "ODD+2 (Grimm et al. 2020)",
+          "description": "Which version of ODD governs the documentation."
+        }
+      }
+    },
+
+    "purpose_and_patterns": {
+      "description": "ODD Element 1. Why the model exists and how we'll know it works.",
+      "type": "object",
+      "required": ["general_purpose_type", "specific_purpose", "patterns"],
+      "properties": {
+        "general_purpose_type": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["prediction", "explanation", "description", "theoretical-exposition", "illustration", "analogy", "social-learning"]
+          },
+          "minItems": 1,
+          "description": "One or more general purpose types per Edmonds et al. 2019."
+        },
+        "specific_purpose": {
+          "type": "string",
+          "description": "A precise statement of what question/hypothesis the model addresses. Must be specific enough to determine what should and should not be in the model."
+        },
+        "patterns": {
+          "type": "array",
+          "description": "Observable patterns that serve as evaluation criteria. These are the 'fitness tests' for the model.",
+          "items": {
+            "type": "object",
+            "required": ["name", "description", "level", "role"],
+            "properties": {
+              "name": { "type": "string" },
+              "description": { "type": "string" },
+              "level": {
+                "type": "string",
+                "enum": ["individual", "population", "system", "spatial", "temporal"]
+              },
+              "role": {
+                "type": "string",
+                "enum": ["must-reproduce", "should-reproduce", "diagnostic", "emergent-indicator"],
+                "description": "How this pattern is used in evaluation."
+              },
+              "source": {
+                "type": "string",
+                "description": "Where this pattern was observed (citation, dataset, common knowledge)."
+              },
+              "testable_criterion": {
+                "type": "string",
+                "description": "How to determine if the model matches this pattern (qualitative trend, statistical test, etc.)."
+              }
+            }
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "description": "Why this purpose and these patterns were chosen."
+        }
+      }
+    },
+
+    "entities": {
+      "description": "ODD Element 2. What things exist in the model world.",
+      "type": "object",
+      "required": ["entity_types", "scales"],
+      "properties": {
+        "entity_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "description", "state_variables"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Machine-readable identifier (e.g., 'participant', 'grid_cell', 'problem')."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["agent", "spatial-unit", "environment", "collective", "resource", "artifact"],
+                "description": "Structural role of this entity type."
+              },
+              "description": {
+                "type": "string",
+                "description": "What this entity represents in the real system."
+              },
+              "cardinality": {
+                "type": "object",
+                "properties": {
+                  "min": { "type": "integer", "minimum": 0 },
+                  "max": { "type": ["integer", "null"] },
+                  "typical": { "type": "string", "description": "e.g., '100-500' or 'one per simulation'" }
+                }
+              },
+              "state_variables": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "description", "type", "dynamic"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "description": { "type": "string" },
+                    "type": {
+                      "type": "string",
+                      "enum": ["integer", "float", "boolean", "string", "enum", "coordinate", "probability", "list", "reference"]
+                    },
+                    "unit": { "type": ["string", "null"] },
+                    "dynamic": {
+                      "type": "boolean",
+                      "description": "True if this variable changes during simulation."
+                    },
+                    "range": {
+                      "type": "object",
+                      "description": "Constraints on the variable's values.",
+                      "properties": {
+                        "min": {},
+                        "max": {},
+                        "allowed_values": { "type": "array" }
+                      }
+                    },
+                    "rationale": { "type": "string" }
+                  }
+                }
+              },
+              "rationale": {
+                "type": "string",
+                "description": "Why this entity type was included (or why alternatives were excluded)."
+              }
+            }
+          }
+        },
+        "scales": {
+          "type": "object",
+          "required": ["temporal", "spatial"],
+          "properties": {
+            "temporal": {
+              "type": "object",
+              "required": ["has_time", "resolution", "extent"],
+              "properties": {
+                "has_time": { "type": "boolean", "default": true },
+                "resolution": {
+                  "type": "object",
+                  "properties": {
+                    "step_length": { "type": "string", "description": "e.g., '1 day', '1 tick (abstract)'" },
+                    "step_type": { "type": "string", "enum": ["discrete", "continuous", "event-driven", "mixed"] }
+                  }
+                },
+                "extent": {
+                  "type": "string",
+                  "description": "Total simulated time, e.g., '100 years', '1000 ticks', 'variable'."
+                },
+                "rationale": { "type": "string" }
+              }
+            },
+            "spatial": {
+              "type": "object",
+              "required": ["has_space"],
+              "properties": {
+                "has_space": { "type": "boolean" },
+                "dimensionality": { "type": "integer", "enum": [0, 1, 2, 3] },
+                "representation": {
+                  "type": "string",
+                  "enum": ["grid", "hexagonal", "continuous", "network", "GIS-polygons", "none", "mixed"]
+                },
+                "resolution": { "type": "string", "description": "e.g., '1 ha per cell', 'continuous coordinates in meters'" },
+                "extent": { "type": "string", "description": "e.g., '100x100 cells', '10km x 10km'" },
+                "boundary_conditions": {
+                  "type": "string",
+                  "enum": ["toroidal", "bounded", "absorbing", "reflective", "open", "not-applicable"]
+                },
+                "rationale": { "type": "string" }
+              }
+            },
+            "other_dimensions": {
+              "type": "array",
+              "description": "Non-spatial, non-temporal dimensions (e.g., social network space, organizational hierarchy).",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "representation": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "process_overview": {
+      "description": "ODD Element 3. What happens each time step and in what order.",
+      "type": "object",
+      "required": ["schedule"],
+      "properties": {
+        "schedule": {
+          "type": "array",
+          "description": "Ordered list of actions executed each time step. Supports nesting for hierarchical schedules.",
+          "items": { "$ref": "#/$defs/action" }
+        },
+        "continuous_time_events": {
+          "type": "array",
+          "description": "Actions scheduled in continuous time rather than discrete steps.",
+          "items": {
+            "type": "object",
+            "required": ["name", "trigger"],
+            "properties": {
+              "name": { "type": "string" },
+              "trigger": { "type": "string", "description": "What causes this event to be scheduled." },
+              "submodel_ref": { "type": "string" }
+            }
+          }
+        },
+        "update_semantics": {
+          "type": "string",
+          "enum": ["synchronous", "asynchronous", "mixed"],
+          "description": "Whether state variables are updated during or after entity execution."
+        },
+        "rationale": {
+          "type": "string",
+          "description": "Why these processes were included and scheduled this way."
+        }
+      }
+    },
+
+    "design_concepts": {
+      "description": "ODD Element 4. The 11 design concepts describing how ABM-specific ideas are used.",
+      "type": "object",
+      "required": ["basic_principles", "emergence", "adaptation", "objectives", "learning", "prediction", "sensing", "interaction", "stochasticity", "collectives", "observation"],
+      "properties": {
+        "basic_principles": {
+          "type": "object",
+          "required": ["applies", "description"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "description": { "type": "string" },
+            "theories": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Named theories, hypotheses, or modeling approaches underlying the design."
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "emergence": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "emergent_results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "result": { "type": "string" },
+                  "emerges_from": { "type": "string" }
+                }
+              }
+            },
+            "imposed_results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "result": { "type": "string" },
+                  "imposed_by": { "type": "string" }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "adaptation": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "behaviors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["decision", "alternatives", "inputs", "objective_seeking"],
+                "properties": {
+                  "decision": { "type": "string", "description": "What the agent changes about itself." },
+                  "alternatives": { "type": "string", "description": "What the agent chooses among." },
+                  "inputs": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "State variables (own or environmental) that drive the decision."
+                  },
+                  "objective_seeking": {
+                    "type": "string",
+                    "enum": ["direct", "indirect"],
+                    "description": "Direct = agent evaluates objective measure for each alternative. Indirect = agent follows rules assumed to convey success."
+                  }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "objectives": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "measures": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "represents": { "type": "string" },
+                  "variables": { "type": "array", "items": { "type": "string" } },
+                  "calculation_summary": { "type": "string" }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "learning": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "description": { "type": "string" },
+            "theory_basis": { "type": "string" },
+            "rationale": { "type": "string" }
+          }
+        },
+        "prediction": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "prediction_type": {
+              "type": "string",
+              "enum": ["explicit", "implicit", "none"]
+            },
+            "description": { "type": "string" },
+            "rationale": { "type": "string" }
+          }
+        },
+        "sensing": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "sensed_variables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "agent_type": { "type": "string" },
+                  "variable": { "type": "string" },
+                  "source_entity": { "type": "string" },
+                  "range": { "type": "string", "description": "What limits sensing (local, global, network-neighbors)." },
+                  "accuracy": { "type": "string", "enum": ["perfect", "noisy", "modeled"] }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "interaction": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "interactions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "type": { "type": "string", "enum": ["direct", "mediated", "communication"] },
+                  "range": { "type": "string" },
+                  "who_with_whom": { "type": "string" }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "stochasticity": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "stochastic_processes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "process": { "type": "string" },
+                  "distribution": { "type": "string" },
+                  "reason": { "type": "string" }
+                }
+              }
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "collectives": {
+          "type": "object",
+          "required": ["applies"],
+          "properties": {
+            "applies": { "type": "boolean" },
+            "description": { "type": "string" },
+            "representation": {
+              "type": "string",
+              "enum": ["emergent", "explicit-entity", "none"]
+            },
+            "rationale": { "type": "string" }
+          }
+        },
+        "observation": {
+          "type": "object",
+          "required": ["applies", "outputs"],
+          "properties": {
+            "applies": { "type": "boolean", "default": true },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "description"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "level": { "type": "string", "enum": ["agent", "population", "system", "spatial"] },
+                  "frequency": { "type": "string", "description": "How often observed (e.g., 'every tick', 'end of run')." },
+                  "aggregation": { "type": "string", "description": "e.g., 'mean across agents', 'distribution', 'time series'" }
+                }
+              }
+            },
+            "virtual_scientist": {
+              "type": "string",
+              "description": "Description of any virtual scientist technique used."
+            }
+          }
+        }
+      }
+    },
+
+    "design_decisions_log": {
+      "description": "Structured record of design decisions and their rationale, for traceability.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["decision", "alternatives_considered", "chosen", "rationale"],
+        "properties": {
+          "decision": { "type": "string", "description": "What was decided." },
+          "odd_element": { "type": "string", "description": "Which ODD element this relates to." },
+          "alternatives_considered": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "chosen": { "type": "string" },
+          "rationale": { "type": "string" },
+          "decided_by": { "type": "string" },
+          "hitl_mode": {
+            "type": "string",
+            "enum": ["human-decided", "ai-proposed-human-approved", "ai-decided"],
+            "description": "Records who made this decision for auditability."
+          }
+        }
+      }
+    },
+
+    "build_hints": {
+      "description": "Optional guidance from the designer to the build stage. Not part of ODD, but useful for the pipeline.",
+      "type": "object",
+      "properties": {
+        "suggested_platform": {
+          "type": "string",
+          "description": "e.g., 'NetLogo', 'Mesa (Python)', 'Repast', 'custom'"
+        },
+        "implementation_notes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "known_challenges": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "existing_code_to_reuse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": { "type": "string" },
+              "uri": { "type": "string" },
+              "license": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "$defs": {
+    "action": {
+      "type": "object",
+      "required": ["order", "entity", "process"],
+      "properties": {
+        "order": { "type": "integer", "description": "Execution order within this level." },
+        "entity": { "type": "string", "description": "Which entity type executes this action." },
+        "process": { "type": "string", "description": "Name of the submodel or process." },
+        "updates": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "State variables updated by this action."
+        },
+        "execution_order": {
+          "type": "string",
+          "enum": ["arbitrary", "randomized", "by-state-variable", "sequential", "simultaneous"],
+          "description": "Order in which entities of this type execute (when multiple)."
+        },
+        "order_variable": {
+          "type": "string",
+          "description": "If execution_order is 'by-state-variable', which variable determines order."
+        },
+        "submodel_ref": {
+          "type": "string",
+          "description": "Reference to the submodel name (will be fully specified in build stage)."
+        },
+        "sub_actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" },
+          "description": "Hierarchical sub-actions."
+        }
+      }
+    }
+  }
+}

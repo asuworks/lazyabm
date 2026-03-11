@@ -1,0 +1,157 @@
+{
+  "_comment": "Abbreviated example — shows the structure for experiment documentation and pattern evaluation.",
+
+  "project_meta": {
+    "model_name": "Schelling Segregation Model",
+    "version": "1.0.0",
+    "output_timestamp": "2026-03-10T16:00:00Z",
+    "build_version": "1.0.0"
+  },
+
+  "build_ref": {
+    "build_version": "1.0.0",
+    "commit_hash": "a1b2c3d4e5f6",
+    "build_uri": "file://schemas/examples/schelling_stage2_build.json"
+  },
+
+  "computational_environment": {
+    "os": "Ubuntu 24.04",
+    "hardware": "Intel i9-13900K, 64GB RAM",
+    "runtime_version": "Python 3.12.1, Mesa 3.0.0",
+    "random_seed_strategy": "fixed-per-run",
+    "parallel_execution": { "used": true, "method": "multiprocessing.Pool", "n_workers": 8 }
+  },
+
+  "experiments": [
+    {
+      "name": "threshold-sweep",
+      "type": "sensitivity-analysis",
+      "question": "How does the similarity_threshold parameter affect the equilibrium segregation index?",
+      "design": {
+        "varied_factors": [
+          {
+            "name": "similarity_threshold",
+            "values": { "min": 0.0, "max": 0.8, "step": 0.05 },
+            "rationale": "Covers the full range from no preference to strong preference. Steps of 0.05 are fine enough to capture the tipping point."
+          }
+        ],
+        "fixed_factors": [
+          { "name": "density", "value": 0.76, "rationale": "Standard default value." },
+          { "name": "grid_width", "value": 51, "rationale": "Standard grid size." }
+        ],
+        "response_variables": [
+          { "name": "segregation_index", "description": "Mean same-type neighbor fraction at equilibrium." },
+          { "name": "ticks_to_equilibrium", "description": "Time steps until all agents happy." },
+          { "name": "percent_happy", "description": "Fraction of happy agents at end of run." }
+        ],
+        "n_replications": 50,
+        "simulation_length": "500 ticks or until equilibrium",
+        "warmup_period": "None (initial transient is part of the phenomenon)",
+        "total_runs": 850
+      },
+      "runs": [
+        { "run_id": "ts-000-r01", "random_seed": 42, "factor_values": {"similarity_threshold": 0.0}, "status": "completed", "wall_time_seconds": 0.3 },
+        { "run_id": "ts-000-r02", "random_seed": 43, "factor_values": {"similarity_threshold": 0.0}, "status": "completed", "wall_time_seconds": 0.3 },
+        {"_comment": "... 848 more runs ..."}
+      ],
+      "results_location": "results/threshold_sweep/aggregated_results.csv",
+      "results_summary": "Segregation index shows a clear sigmoid transition. Below threshold ~0.25, segregation index is near 0.50 (random baseline). Between 0.25 and 0.40, there is a sharp transition to segregation indices above 0.75. Above 0.50, segregation stabilizes near 0.90. The transition is nonlinear and consistent across replications. Time to equilibrium peaks near the transition point (~0.35) where the system takes longest to settle.",
+      "analysis_method": "Mean and 95% CI of segregation_index computed per threshold value. Transition point estimated via logistic curve fit.",
+      "analysis_code_location": "analysis/threshold_sweep_analysis.py"
+    },
+    {
+      "name": "density-robustness",
+      "type": "robustness",
+      "question": "Does the segregation finding hold across different population densities?",
+      "design": {
+        "varied_factors": [
+          { "name": "density", "values": [0.5, 0.6, 0.7, 0.8, 0.9, 0.95], "rationale": "Test from sparse to nearly full grids." },
+          { "name": "similarity_threshold", "values": [0.30, 0.375, 0.50], "rationale": "Representative values below, at, and above the tipping point." }
+        ],
+        "fixed_factors": [
+          { "name": "grid_width", "value": 51 }
+        ],
+        "response_variables": [
+          { "name": "segregation_index", "description": "Equilibrium segregation." },
+          { "name": "ticks_to_equilibrium", "description": "Convergence speed." }
+        ],
+        "n_replications": 30,
+        "simulation_length": "500 ticks or until equilibrium",
+        "warmup_period": "None",
+        "total_runs": 540
+      },
+      "runs": [{"_comment": "omitted for brevity"}],
+      "results_location": "results/density_robustness/aggregated_results.csv",
+      "results_summary": "The segregation finding is robust across densities from 0.5 to 0.9. At very high density (0.95), convergence is slow because few vacant cells exist, but the equilibrium segregation index is similar. The tipping-point threshold is slightly higher at lower densities.",
+      "analysis_method": "Two-way ANOVA on segregation_index with density and threshold as factors.",
+      "analysis_code_location": "analysis/density_robustness_analysis.py"
+    }
+  ],
+
+  "pattern_evaluation": [
+    {
+      "pattern_name": "segregation-from-mild-preference",
+      "result": "reproduced",
+      "evidence": "At threshold=0.30, mean segregation index = 0.76 (95% CI: 0.74–0.78) across 50 runs, well above the 0.70 criterion.",
+      "experiment_ref": "threshold-sweep",
+      "interpretation": "The core Schelling finding is confirmed: mild preferences produce strong segregation."
+    },
+    {
+      "pattern_name": "threshold-tipping-point",
+      "result": "reproduced",
+      "evidence": "Logistic curve fit to segregation vs. threshold shows inflection point at threshold ≈ 0.33 (R² = 0.97). The transition is clearly nonlinear/sigmoid, not linear.",
+      "experiment_ref": "threshold-sweep",
+      "interpretation": "The tipping-point behavior is a robust property of the model, consistent with Schelling's original observation."
+    },
+    {
+      "pattern_name": "spatial-clustering",
+      "result": "reproduced",
+      "evidence": "Mean cluster size at threshold=0.30 is 12.4 cells (SD=3.1), compared to 2.1 cells (SD=0.8) in a shuffled null model (p < 0.001, Mann-Whitney U).",
+      "experiment_ref": "threshold-sweep",
+      "interpretation": "Agents form spatially coherent clusters significantly larger than random expectation."
+    },
+    {
+      "pattern_name": "equilibrium-reached",
+      "result": "reproduced",
+      "evidence": "For threshold values ≤ 0.70, all 50 runs reached 100% happiness within 500 ticks. At threshold=0.75+, some runs did not converge (15% of runs at threshold=0.80).",
+      "experiment_ref": "threshold-sweep",
+      "interpretation": "Equilibrium is reliably reached for the parameter range of primary interest. Non-convergence at extreme thresholds is expected."
+    }
+  ],
+
+  "sensitivity_results": [
+    {
+      "parameter": "similarity_threshold",
+      "sensitivity": "high",
+      "affected_outputs": ["segregation_index", "ticks_to_equilibrium", "percent_happy"],
+      "method": "One-factor-at-a-time sweep",
+      "details": "This is the model's primary parameter. Small changes near the tipping point (~0.30-0.40) produce large changes in segregation."
+    },
+    {
+      "parameter": "density",
+      "sensitivity": "low",
+      "affected_outputs": ["ticks_to_equilibrium"],
+      "method": "Crossed design with threshold",
+      "details": "Density has minimal effect on equilibrium segregation but moderate effect on convergence speed. Very high density (>0.90) slows convergence."
+    },
+    {
+      "parameter": "grid_width",
+      "sensitivity": "low",
+      "affected_outputs": ["segregation_index"],
+      "method": "Tested at 21, 51, 101",
+      "details": "Results are qualitatively identical across grid sizes. Smaller grids have slightly more variability across runs."
+    }
+  ],
+
+  "calibration_results": {
+    "performed": false
+  },
+
+  "output_artifacts": [
+    { "name": "Threshold sweep results", "type": "aggregated-data", "uri": "results/threshold_sweep/aggregated_results.csv", "format": "CSV" },
+    { "name": "Density robustness results", "type": "aggregated-data", "uri": "results/density_robustness/aggregated_results.csv", "format": "CSV" },
+    { "name": "Segregation vs threshold plot", "type": "figure", "uri": "results/figures/seg_vs_threshold.png", "format": "PNG", "description": "Sigmoid curve of segregation index vs. similarity threshold with 95% CI bands." },
+    { "name": "Spatial snapshots", "type": "figure", "uri": "results/figures/spatial_snapshots_grid.png", "format": "PNG", "description": "3x3 grid showing spatial patterns at threshold = 0.10, 0.30, 0.50 for three random seeds." },
+    { "name": "Threshold sweep analysis script", "type": "analysis-script", "uri": "analysis/threshold_sweep_analysis.py", "format": "Python" }
+  ]
+}

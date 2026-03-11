@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abm-factory.org/schemas/stage2_build_output.schema.json",
+  "title": "ABM Build Artifact",
+  "description": "Output of Stage 2 (Build) and input to Stage 3 (Generate Output). Extends the design spec with implementation details, fully specified submodels, initialization, and input data — mapping to ODD elements 5-7 plus implementation metadata.",
+  "type": "object",
+  "required": ["project_meta", "design_ref", "implementation", "initialization", "input_data", "submodels", "parameters"],
+  "properties": {
+
+    "project_meta": {
+      "description": "Updated project metadata from Stage 1, augmented with build info.",
+      "type": "object",
+      "required": ["model_name", "version", "build_timestamp"],
+      "properties": {
+        "model_name": { "type": "string" },
+        "version": { "type": "string" },
+        "build_timestamp": { "type": "string", "format": "date-time" },
+        "design_version": {
+          "type": "string",
+          "description": "Version of the Stage 1 design spec this build implements."
+        }
+      }
+    },
+
+    "design_ref": {
+      "description": "Reference to the Stage 1 design spec. The build must be traceable to the design.",
+      "type": "object",
+      "required": ["design_version"],
+      "properties": {
+        "design_version": { "type": "string" },
+        "design_uri": { "type": "string", "format": "uri" },
+        "deviations_from_design": {
+          "type": "array",
+          "description": "Any place where the implementation differs from the design, and why.",
+          "items": {
+            "type": "object",
+            "required": ["element", "deviation", "rationale"],
+            "properties": {
+              "element": { "type": "string", "description": "Which ODD element or design concept was affected." },
+              "deviation": { "type": "string" },
+              "rationale": { "type": "string" },
+              "approved_by": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "implementation": {
+      "description": "How the model is implemented in code. Not part of ODD, but essential for the pipeline.",
+      "type": "object",
+      "required": ["platform", "language", "entry_point"],
+      "properties": {
+        "platform": {
+          "type": "string",
+          "description": "e.g., 'NetLogo 6.3', 'Mesa 2.1 (Python)', 'Repast4Py', 'custom'"
+        },
+        "language": { "type": "string" },
+        "entry_point": {
+          "type": "string",
+          "description": "How to run the model (e.g., 'python run.py', 'netlogo model.nlogo')."
+        },
+        "source_repository": { "type": "string", "format": "uri" },
+        "commit_hash": { "type": "string" },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": "string" },
+              "purpose": { "type": "string" }
+            }
+          }
+        },
+        "code_structure": {
+          "description": "Map from ODD elements to code locations, per Grimm et al. 2020 Section 4.6.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["odd_element", "code_location"],
+            "properties": {
+              "odd_element": {
+                "type": "string",
+                "description": "ODD element or submodel name."
+              },
+              "code_location": {
+                "type": "string",
+                "description": "File path and line range or function name (e.g., 'model/agents.py:45-89:move()')."
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "initialization": {
+      "description": "ODD Element 5. Exactly how the model is set up before simulation begins.",
+      "type": "object",
+      "required": ["entity_creation", "is_case_specific"],
+      "properties": {
+        "entity_creation": {
+          "type": "array",
+          "description": "How each entity type is created at initialization.",
+          "items": {
+            "type": "object",
+            "required": ["entity_type", "how_many", "initial_state"],
+            "properties": {
+              "entity_type": {
+                "type": "string",
+                "description": "References an entity name from the design spec."
+              },
+              "how_many": {
+                "type": "string",
+                "description": "How the count is determined (e.g., 'parameter N_agents=100', 'from input data')."
+              },
+              "initial_state": {
+                "type": "array",
+                "description": "How each state variable gets its initial value.",
+                "items": {
+                  "type": "object",
+                  "required": ["variable", "method"],
+                  "properties": {
+                    "variable": { "type": "string" },
+                    "method": {
+                      "type": "string",
+                      "enum": ["fixed-value", "parameter", "random-distribution", "from-data", "calculated", "spatial-assignment"]
+                    },
+                    "specification": {
+                      "type": "string",
+                      "description": "The exact value, distribution, or calculation (e.g., 'uniform(0, 1)', 'read from agents.csv column 3')."
+                    }
+                  }
+                }
+              },
+              "spatial_placement": {
+                "type": "string",
+                "description": "How initial locations are set, if applicable."
+              }
+            }
+          }
+        },
+        "network_creation": {
+          "type": "string",
+          "description": "How initial networks or collectives are established."
+        },
+        "is_case_specific": {
+          "type": "boolean",
+          "description": "Whether initialization is tied to a specific real-world case or generic."
+        },
+        "scenario_variation": {
+          "type": "string",
+          "description": "How initialization varies across scenarios, if applicable."
+        },
+        "initialization_data": {
+          "type": "array",
+          "description": "External data used to set up the model.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "source": { "type": "string" },
+              "format": { "type": "string" },
+              "processing": { "type": "string", "description": "How data was prepared for use." },
+              "uri": { "type": "string", "format": "uri" }
+            }
+          }
+        },
+        "rationale": { "type": "string" }
+      }
+    },
+
+    "input_data": {
+      "description": "ODD Element 6. Time-varying external data that drives the model during simulation.",
+      "type": "object",
+      "required": ["has_input_data"],
+      "properties": {
+        "has_input_data": { "type": "boolean" },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "represents", "source"],
+            "properties": {
+              "name": { "type": "string" },
+              "represents": { "type": "string" },
+              "units": { "type": "string" },
+              "source": {
+                "type": "string",
+                "description": "Where the data comes from (observed, generated by external model, synthetic)."
+              },
+              "temporal_resolution": { "type": "string" },
+              "preparation_method": { "type": "string" },
+              "uncertainties": { "type": "string" },
+              "uri": { "type": "string", "format": "uri" }
+            }
+          }
+        }
+      }
+    },
+
+    "submodels": {
+      "description": "ODD Element 7. Complete specification of every process referenced in the design's process overview.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "specification_type", "specification"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Must match a submodel_ref from the design's process_overview."
+          },
+          "description": {
+            "type": "string",
+            "description": "What this submodel represents."
+          },
+          "specification_type": {
+            "type": "string",
+            "enum": ["equation", "algorithm", "pseudocode", "decision-tree", "state-machine", "nested-odd"],
+            "description": "How the submodel is formally described."
+          },
+          "specification": {
+            "type": "string",
+            "description": "The actual equations, pseudocode, or algorithmic description. Must be precise enough for reimplementation."
+          },
+          "parameters_used": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "References to parameter names from the parameters section."
+          },
+          "state_variables_read": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "State variables this submodel reads."
+          },
+          "state_variables_written": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "State variables this submodel updates."
+          },
+          "sub_submodels": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "References to other submodels called by this one (for hierarchical submodels)."
+          },
+          "calibration": {
+            "type": "object",
+            "description": "How this submodel was tested and calibrated independently.",
+            "properties": {
+              "method": { "type": "string" },
+              "results_summary": { "type": "string" },
+              "evidence_uri": { "type": "string", "format": "uri" }
+            }
+          },
+          "rationale": { "type": "string" },
+          "code_location": { "type": "string" }
+        }
+      }
+    },
+
+    "parameters": {
+      "description": "Complete parameter table for the model.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "meaning", "type", "default_value"],
+        "properties": {
+          "name": { "type": "string" },
+          "meaning": { "type": "string" },
+          "units": { "type": ["string", "null"] },
+          "type": { "type": "string", "enum": ["integer", "float", "boolean", "string", "enum"] },
+          "default_value": {},
+          "range_analyzed": {
+            "type": "string",
+            "description": "Range of values explored in experiments."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the value came from (literature, calibration, expert opinion, etc.)."
+          },
+          "used_in_submodels": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "verification": {
+      "description": "Evidence that the build correctly implements the design.",
+      "type": "object",
+      "properties": {
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "type": { "type": "string", "enum": ["unit", "integration", "submodel-exploration", "pattern-reproduction"] },
+              "description": { "type": "string" },
+              "status": { "type": "string", "enum": ["pass", "fail", "not-run"] }
+            }
+          }
+        },
+        "submodel_explorations": {
+          "type": "array",
+          "description": "Graphs/analyses showing submodel behavior across conditions, per Grimm et al. 2020.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "submodel": { "type": "string" },
+              "description": { "type": "string" },
+              "result_uri": { "type": "string", "format": "uri" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

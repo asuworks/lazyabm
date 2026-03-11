@@ -1,0 +1,376 @@
+{
+  "project_meta": {
+    "model_name": "Schelling Segregation Model",
+    "version": "1.0.0",
+    "domain": "social-sciences",
+    "tags": ["spatial", "segregation", "decision-making", "residential-dynamics", "tipping-point"],
+    "created_at": "2026-03-10T09:00:00Z",
+    "authors": [
+      { "name": "Alice Chen", "role": "domain-scientist", "affiliation": "Dept. of Sociology, State University" },
+      { "name": "ABM-Factory Agent", "role": "modeler" }
+    ],
+    "source_materials": [
+      {
+        "type": "paper",
+        "citation": "Schelling, T. C. (1971). Dynamic models of segregation. Journal of Mathematical Sociology, 1(2), 143-186.",
+        "description": "Original paper defining the model's mechanics and key findings."
+      },
+      {
+        "type": "prior-model",
+        "description": "NetLogo Models Library 'Segregation' model.",
+        "uri": "https://ccl.northwestern.edu/netlogo/models/Segregation"
+      }
+    ],
+    "odd_protocol_version": "ODD+2 (Grimm et al. 2020)"
+  },
+
+  "purpose_and_patterns": {
+    "general_purpose_type": ["explanation", "theoretical-exposition"],
+    "specific_purpose": "To test whether a simple threshold-based preference for same-type neighbors, applied by individual households, can produce large-scale residential segregation even when agents are tolerant of diversity (i.e., thresholds well below 100%). The model addresses the question: What is the relationship between individual tolerance thresholds and the degree of system-level segregation?",
+    "patterns": [
+      {
+        "name": "segregation-from-mild-preference",
+        "description": "Large segregated clusters emerge even when agents would tolerate up to 70% different-type neighbors.",
+        "level": "system",
+        "role": "must-reproduce",
+        "source": "Schelling 1971; widely replicated.",
+        "testable_criterion": "At threshold values of 30% (agents want at least 30% same-type neighbors), the resulting global segregation index exceeds 0.7."
+      },
+      {
+        "name": "threshold-tipping-point",
+        "description": "There is a nonlinear relationship between the similarity threshold and resulting segregation, with a sharp transition.",
+        "level": "system",
+        "role": "must-reproduce",
+        "source": "Schelling 1971; Wilensky NetLogo implementation.",
+        "testable_criterion": "Plotting mean segregation index vs. threshold (10%–80%) shows a sigmoid-like transition, not a linear increase."
+      },
+      {
+        "name": "spatial-clustering",
+        "description": "Agents of the same type form spatially contiguous clusters rather than being randomly distributed.",
+        "level": "spatial",
+        "role": "must-reproduce",
+        "source": "Visual inspection of Schelling 1971 figures.",
+        "testable_criterion": "Mean cluster size of same-type agents exceeds that expected under random placement (compare to shuffled null model)."
+      },
+      {
+        "name": "equilibrium-reached",
+        "description": "The system reaches a stable state where no agent wants to move.",
+        "level": "system",
+        "role": "should-reproduce",
+        "source": "Schelling 1971.",
+        "testable_criterion": "The number of unhappy agents reaches zero or a stable low number within 500 time steps for most parameter combinations."
+      }
+    ],
+    "rationale": "Schelling's model is a canonical demonstration that macro-level patterns can emerge from micro-level decisions without any top-down coordination. The patterns selected test the core claim (mild preferences → strong segregation) and its nonlinear character."
+  },
+
+  "entities": {
+    "entity_types": [
+      {
+        "name": "household",
+        "kind": "agent",
+        "description": "A residential household that occupies one cell and may relocate based on neighborhood composition. Represents one of two types (e.g., ethnic groups, income classes).",
+        "cardinality": { "min": 50, "max": null, "typical": "~2000 (depends on grid size and density)" },
+        "state_variables": [
+          {
+            "name": "type",
+            "description": "Which of two groups the household belongs to.",
+            "type": "enum",
+            "dynamic": false,
+            "range": { "allowed_values": ["A", "B"] }
+          },
+          {
+            "name": "location",
+            "description": "The grid cell currently occupied by this household.",
+            "type": "coordinate",
+            "unit": "grid cell (x, y)",
+            "dynamic": true
+          },
+          {
+            "name": "happy",
+            "description": "Whether the household's same-type neighbor fraction meets or exceeds its threshold.",
+            "type": "boolean",
+            "dynamic": true
+          }
+        ],
+        "rationale": "Households are the minimal decision-making unit. Two types are the simplest case that can produce segregation."
+      },
+      {
+        "name": "grid_cell",
+        "kind": "spatial-unit",
+        "description": "A location in the grid that may be occupied by at most one household or be vacant.",
+        "cardinality": { "typical": "51 x 51 = 2601 cells" },
+        "state_variables": [
+          {
+            "name": "occupant",
+            "description": "Reference to the household occupying this cell, or null if vacant.",
+            "type": "reference",
+            "dynamic": true
+          }
+        ],
+        "rationale": "Grid cells represent residential locations. Vacancy is essential — agents need somewhere to move to."
+      },
+      {
+        "name": "environment",
+        "kind": "environment",
+        "description": "Global model state tracking simulation progress and aggregate metrics.",
+        "cardinality": { "typical": "one per simulation" },
+        "state_variables": [
+          {
+            "name": "tick",
+            "description": "Current time step.",
+            "type": "integer",
+            "dynamic": true,
+            "range": { "min": 0 }
+          },
+          {
+            "name": "percent_happy",
+            "description": "Fraction of all households that are currently happy.",
+            "type": "float",
+            "unit": "proportion (0-1)",
+            "dynamic": true,
+            "range": { "min": 0, "max": 1 }
+          },
+          {
+            "name": "segregation_index",
+            "description": "Global measure of segregation (mean fraction of same-type neighbors across all agents).",
+            "type": "float",
+            "unit": "proportion (0-1)",
+            "dynamic": true,
+            "range": { "min": 0, "max": 1 }
+          }
+        ]
+      }
+    ],
+    "scales": {
+      "temporal": {
+        "has_time": true,
+        "resolution": {
+          "step_length": "1 tick (abstract; represents the time for all unhappy households to attempt relocation)",
+          "step_type": "discrete"
+        },
+        "extent": "Until equilibrium or 500 ticks, whichever comes first.",
+        "rationale": "Time steps are abstract because the model tests an equilibrium outcome, not temporal dynamics. 500 ticks is sufficient for convergence in all tested parameter ranges."
+      },
+      "spatial": {
+        "has_space": true,
+        "dimensionality": 2,
+        "representation": "grid",
+        "resolution": "1 cell = 1 residential lot (abstract scale)",
+        "extent": "51 x 51 cells",
+        "boundary_conditions": "toroidal",
+        "rationale": "Toroidal boundaries avoid edge effects that would create artificial segregation patterns at borders. Grid size is large enough for meaningful cluster formation."
+      },
+      "other_dimensions": []
+    }
+  },
+
+  "process_overview": {
+    "schedule": [
+      {
+        "order": 1,
+        "entity": "household",
+        "process": "evaluate-happiness",
+        "updates": ["happy"],
+        "execution_order": "arbitrary",
+        "submodel_ref": "evaluate_happiness",
+        "sub_actions": []
+      },
+      {
+        "order": 2,
+        "entity": "household",
+        "process": "relocate",
+        "updates": ["location"],
+        "execution_order": "randomized",
+        "submodel_ref": "relocate",
+        "sub_actions": []
+      },
+      {
+        "order": 3,
+        "entity": "environment",
+        "process": "update-metrics",
+        "updates": ["tick", "percent_happy", "segregation_index"],
+        "execution_order": "arbitrary",
+        "submodel_ref": "update_metrics",
+        "sub_actions": []
+      }
+    ],
+    "update_semantics": "asynchronous",
+    "rationale": "Asynchronous updating is used because when one household moves, it immediately changes the neighborhood composition for remaining households. This is more realistic than synchronous updating where all agents evaluate simultaneously. Randomized execution order for relocation prevents artifacts from systematic processing."
+  },
+
+  "design_concepts": {
+    "basic_principles": {
+      "applies": true,
+      "description": "The model is based on Schelling's (1971) theory that individual-level preferences for neighborhood composition can produce macro-level segregation through a decentralized process. This is an instance of the broader principle that simple local rules can generate complex global patterns (emergence in complex adaptive systems).",
+      "theories": [
+        "Schelling threshold model of segregation (1971)",
+        "Complex adaptive systems — emergence from local interactions"
+      ],
+      "rationale": "The model implements the original theory directly to test and demonstrate it."
+    },
+    "emergence": {
+      "applies": true,
+      "emergent_results": [
+        { "result": "Spatial segregation patterns", "emerges_from": "Individual relocation decisions based on local neighborhood composition." },
+        { "result": "Segregation index value", "emerges_from": "Aggregate of all individual neighborhood compositions, which are themselves emergent." },
+        { "result": "Cluster sizes and shapes", "emerges_from": "Sequential relocation creating spatial autocorrelation." }
+      ],
+      "imposed_results": [
+        { "result": "Agent type ratio", "imposed_by": "Initialization parameter (fixed at 50/50)." },
+        { "result": "Density", "imposed_by": "Initialization parameter (fraction of cells occupied)." }
+      ],
+      "rationale": "Segregation is the key emergent result — it is not imposed by any rule but arises from agents individually seeking neighborhoods that meet their threshold."
+    },
+    "adaptation": {
+      "applies": true,
+      "behaviors": [
+        {
+          "decision": "Whether to stay or relocate to a new cell.",
+          "alternatives": "Stay in current cell OR move to a random vacant cell.",
+          "inputs": ["own type", "types of neighbors within Moore neighborhood"],
+          "objective_seeking": "direct"
+        }
+      ],
+      "rationale": "The binary stay/move decision is the simplest adaptive behavior that can produce the emergent segregation pattern."
+    },
+    "objectives": {
+      "applies": true,
+      "measures": [
+        {
+          "name": "same-type neighbor fraction",
+          "represents": "The proportion of occupied neighboring cells containing an agent of the same type.",
+          "variables": ["own type", "neighbor types"],
+          "calculation_summary": "count(same-type neighbors) / count(all neighbors with occupants). Agent is happy if this >= similarity_threshold parameter."
+        }
+      ],
+      "rationale": "This is the core mechanism of Schelling's model. The threshold-based objective creates the nonlinear dynamics that produce segregation from mild preferences."
+    },
+    "learning": {
+      "applies": false,
+      "description": "Agents do not change their decision rules or threshold over time."
+    },
+    "prediction": {
+      "applies": true,
+      "prediction_type": "implicit",
+      "description": "Agents implicitly predict that moving to a random vacant cell will improve their neighborhood composition, even though they do not evaluate the destination before moving.",
+      "rationale": "The absence of destination evaluation is a deliberate simplification that makes the model analytically tractable and highlights that segregation emerges even without strategic relocation."
+    },
+    "sensing": {
+      "applies": true,
+      "sensed_variables": [
+        {
+          "agent_type": "household",
+          "variable": "type",
+          "source_entity": "neighboring households",
+          "range": "Moore neighborhood (8 adjacent cells)",
+          "accuracy": "perfect"
+        }
+      ],
+      "rationale": "Perfect local sensing reflects that households can observe their immediate neighbors. The Moore neighborhood is a standard choice for grid-based models."
+    },
+    "interaction": {
+      "applies": true,
+      "interactions": [
+        {
+          "name": "neighborhood-composition-effect",
+          "type": "mediated",
+          "range": "Moore neighborhood",
+          "who_with_whom": "Each household is affected by the types of all households in its Moore neighborhood. This is mediated interaction: no direct agent-to-agent action, but presence affects others."
+        }
+      ],
+      "rationale": "Interaction is mediated rather than direct — agents affect each other only through their spatial co-location, not through explicit communication or transactions."
+    },
+    "stochasticity": {
+      "applies": true,
+      "stochastic_processes": [
+        { "process": "Initial agent placement", "distribution": "Uniform random across grid cells", "reason": "Avoid initialization artifacts." },
+        { "process": "Initial type assignment", "distribution": "Each agent assigned type A or B with equal probability", "reason": "Create well-mixed initial conditions." },
+        { "process": "Relocation destination", "distribution": "Uniform random among vacant cells", "reason": "Simplest assumption; agents do not strategically choose destinations." },
+        { "process": "Execution order for relocation", "distribution": "Random permutation each tick", "reason": "Prevent order-dependent artifacts." }
+      ],
+      "rationale": "Stochasticity is used to avoid artifacts and to represent the fact that initial conditions and relocation opportunities are not deterministic."
+    },
+    "collectives": {
+      "applies": false,
+      "description": "The model includes no explicit collectives. The segregated clusters that form are emergent and are not represented as entities.",
+      "representation": "none"
+    },
+    "observation": {
+      "applies": true,
+      "outputs": [
+        {
+          "name": "percent_happy",
+          "description": "Fraction of agents whose same-type neighbor fraction meets or exceeds the threshold.",
+          "level": "population",
+          "frequency": "every tick",
+          "aggregation": "mean across all agents"
+        },
+        {
+          "name": "segregation_index",
+          "description": "Mean fraction of same-type neighbors across all agents.",
+          "level": "system",
+          "frequency": "every tick",
+          "aggregation": "mean across all agents"
+        },
+        {
+          "name": "spatial_map",
+          "description": "Grid visualization showing agent types and vacant cells.",
+          "level": "spatial",
+          "frequency": "at equilibrium or end of run",
+          "aggregation": "none (snapshot)"
+        },
+        {
+          "name": "ticks_to_equilibrium",
+          "description": "Number of time steps until all agents are happy or no moves possible.",
+          "level": "system",
+          "frequency": "end of run",
+          "aggregation": "single value per run"
+        }
+      ]
+    }
+  },
+
+  "design_decisions_log": [
+    {
+      "decision": "Use two types rather than three or more",
+      "odd_element": "entities",
+      "alternatives_considered": ["Two types (binary)", "Three or more types", "Continuous type spectrum"],
+      "chosen": "Two types (binary)",
+      "rationale": "Two types is the minimal case needed to demonstrate segregation. Multi-type or continuous variants are known extensions but add complexity without changing the core finding.",
+      "decided_by": "Alice Chen",
+      "hitl_mode": "human-decided"
+    },
+    {
+      "decision": "Agents move to random vacant cell without evaluating destination",
+      "odd_element": "design_concepts.adaptation",
+      "alternatives_considered": ["Random vacant cell", "Best available cell", "Nearby vacant cell"],
+      "chosen": "Random vacant cell",
+      "rationale": "This matches Schelling's original specification and makes the stronger theoretical point: segregation emerges even without strategic destination choice.",
+      "decided_by": "Alice Chen",
+      "hitl_mode": "human-decided"
+    },
+    {
+      "decision": "Toroidal boundary conditions",
+      "odd_element": "entities.scales.spatial",
+      "alternatives_considered": ["Toroidal", "Bounded (agents can't leave edges)", "Reflective"],
+      "chosen": "Toroidal",
+      "rationale": "Bounded edges create artificial segregation along borders. Toroidal space eliminates edge effects and is standard for this model.",
+      "decided_by": "ABM-Factory Agent",
+      "hitl_mode": "ai-proposed-human-approved"
+    }
+  ],
+
+  "build_hints": {
+    "suggested_platform": "Mesa (Python)",
+    "implementation_notes": [
+      "The model is simple enough for any platform. Mesa is suggested for Python ecosystem integration with the pipeline.",
+      "The Moore neighborhood calculation should handle the toroidal wrap correctly.",
+      "Consider using Mesa's DataCollector for observation outputs."
+    ],
+    "known_challenges": [
+      "Performance: with large grids, finding a random vacant cell can be slow if vacancy is low. Maintain a set of vacant cells.",
+      "Edge case: if all cells are occupied, no movement is possible and the model should terminate."
+    ]
+  }
+}

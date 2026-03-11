@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abm-factory.org/schemas/stage3_output.schema.json",
+  "title": "ABM Simulation Output",
+  "description": "Output of Stage 3 (Generate Output) and input to Stage 4 (Document). Contains experiment specifications, results, and pattern-matching analysis that feeds directly into the ODD and TRACE documentation.",
+  "type": "object",
+  "required": ["project_meta", "build_ref", "experiments", "pattern_evaluation"],
+  "properties": {
+
+    "project_meta": {
+      "type": "object",
+      "required": ["model_name", "version", "output_timestamp"],
+      "properties": {
+        "model_name": { "type": "string" },
+        "version": { "type": "string" },
+        "output_timestamp": { "type": "string", "format": "date-time" },
+        "build_version": { "type": "string" }
+      }
+    },
+
+    "build_ref": {
+      "description": "Traceability link to the build artifact.",
+      "type": "object",
+      "required": ["build_version", "commit_hash"],
+      "properties": {
+        "build_version": { "type": "string" },
+        "commit_hash": { "type": "string" },
+        "build_uri": { "type": "string", "format": "uri" }
+      }
+    },
+
+    "computational_environment": {
+      "description": "Reproducibility metadata for the execution environment.",
+      "type": "object",
+      "properties": {
+        "os": { "type": "string" },
+        "hardware": { "type": "string" },
+        "runtime_version": { "type": "string", "description": "e.g., 'Python 3.11.4', 'NetLogo 6.3.0'" },
+        "random_seed_strategy": {
+          "type": "string",
+          "enum": ["fixed-per-run", "random-per-run", "user-specified"],
+          "description": "How random seeds are managed for reproducibility."
+        },
+        "parallel_execution": {
+          "type": "object",
+          "properties": {
+            "used": { "type": "boolean" },
+            "method": { "type": "string" },
+            "n_workers": { "type": "integer" }
+          }
+        }
+      }
+    },
+
+    "experiments": {
+      "description": "Simulation experiments following MIASE-like structure (Waltemath et al. 2011) and Grimm et al. 2020 Supplement S7.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "question", "design", "runs", "results_location"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "sensitivity-analysis",
+              "calibration",
+              "scenario-comparison",
+              "pattern-oriented",
+              "robustness",
+              "validation",
+              "prediction"
+            ],
+            "description": "Category of experiment per Grimm et al. 2020 Supplement S7."
+          },
+          "question": {
+            "type": "string",
+            "description": "What specific question this experiment answers."
+          },
+          "design": {
+            "type": "object",
+            "required": ["varied_factors", "response_variables", "n_replications"],
+            "properties": {
+              "varied_factors": {
+                "type": "array",
+                "description": "Parameters or initial conditions varied in this experiment.",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "values"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "values": {
+                      "description": "List of values, or a range specification.",
+                      "oneOf": [
+                        { "type": "array" },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "min": { "type": "number" },
+                            "max": { "type": "number" },
+                            "step": { "type": "number" },
+                            "distribution": { "type": "string" }
+                          }
+                        }
+                      ]
+                    },
+                    "rationale": { "type": "string" }
+                  }
+                }
+              },
+              "fixed_factors": {
+                "type": "array",
+                "description": "Parameters held constant and their values.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "value": {},
+                    "rationale": { "type": "string" }
+                  }
+                }
+              },
+              "response_variables": {
+                "type": "array",
+                "description": "What is measured from each run.",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "description"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "description": { "type": "string" },
+                    "observation_method": {
+                      "type": "string",
+                      "description": "References the observation spec from the design's design_concepts.observation."
+                    }
+                  }
+                }
+              },
+              "n_replications": {
+                "type": "integer",
+                "description": "Number of replicate runs per factor combination."
+              },
+              "simulation_length": {
+                "type": "string",
+                "description": "How long each run lasts."
+              },
+              "warmup_period": {
+                "type": "string",
+                "description": "Initial period discarded to eliminate initialization effects."
+              },
+              "total_runs": {
+                "type": "integer",
+                "description": "Total number of simulation runs in this experiment."
+              }
+            }
+          },
+          "runs": {
+            "type": "array",
+            "description": "Metadata for each simulation run (not the full output data, but enough for traceability).",
+            "items": {
+              "type": "object",
+              "required": ["run_id", "random_seed", "factor_values", "status"],
+              "properties": {
+                "run_id": { "type": "string" },
+                "random_seed": { "type": "integer" },
+                "factor_values": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Map from factor name to value for this run."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["completed", "failed", "timed-out"]
+                },
+                "wall_time_seconds": { "type": "number" },
+                "output_file": {
+                  "type": "string",
+                  "description": "Path or URI to the raw output data for this run."
+                }
+              }
+            }
+          },
+          "results_location": {
+            "type": "string",
+            "description": "URI or path to the aggregated results dataset."
+          },
+          "results_summary": {
+            "type": "string",
+            "description": "Human-readable summary of key findings from this experiment."
+          },
+          "analysis_method": {
+            "type": "string",
+            "description": "Statistical or visual methods used to analyze results (e.g., 'ANOVA', 'Morris method', 'visual pattern matching')."
+          },
+          "analysis_code_location": {
+            "type": "string",
+            "description": "Path or URI to the analysis scripts."
+          }
+        }
+      }
+    },
+
+    "pattern_evaluation": {
+      "description": "How the model performed against the patterns specified in the design. This is the critical bridge from Stage 3 back to ODD Element 1.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pattern_name", "result"],
+        "properties": {
+          "pattern_name": {
+            "type": "string",
+            "description": "Must match a pattern name from design.purpose_and_patterns.patterns."
+          },
+          "result": {
+            "type": "string",
+            "enum": ["reproduced", "partially-reproduced", "not-reproduced", "inconclusive", "not-tested"]
+          },
+          "evidence": {
+            "type": "string",
+            "description": "How the determination was made (reference to experiment, figure, statistic)."
+          },
+          "experiment_ref": {
+            "type": "string",
+            "description": "Name of the experiment that tested this pattern."
+          },
+          "interpretation": {
+            "type": "string",
+            "description": "What the result means for the model's fitness for purpose."
+          }
+        }
+      }
+    },
+
+    "sensitivity_results": {
+      "description": "Summary of parameter sensitivity, critical for documentation and model understanding.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "parameter": { "type": "string" },
+          "sensitivity": {
+            "type": "string",
+            "enum": ["high", "medium", "low", "none"],
+            "description": "Qualitative assessment of how much this parameter affects results."
+          },
+          "affected_outputs": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "method": { "type": "string" },
+          "details": { "type": "string" }
+        }
+      }
+    },
+
+    "calibration_results": {
+      "description": "If calibration was performed, record the final parameter values and method.",
+      "type": "object",
+      "properties": {
+        "performed": { "type": "boolean" },
+        "method": { "type": "string" },
+        "calibrated_parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "calibrated_value": {},
+              "prior_range": { "type": "string" },
+              "calibration_target": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "output_artifacts": {
+      "description": "Registry of all output files produced, for the documentation stage.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "uri"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["raw-data", "aggregated-data", "figure", "analysis-script", "log", "video"]
+          },
+          "description": { "type": "string" },
+          "uri": { "type": "string" },
+          "format": { "type": "string", "description": "e.g., 'CSV', 'Parquet', 'PNG', 'MP4'" }
+        }
+      }
+    }
+  }
+}

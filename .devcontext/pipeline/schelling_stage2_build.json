@@ -1,0 +1,142 @@
+{
+  "_comment": "Abbreviated example — only key sections shown to demonstrate the interface. A real instance would be fully populated.",
+
+  "project_meta": {
+    "model_name": "Schelling Segregation Model",
+    "version": "1.0.0",
+    "build_timestamp": "2026-03-10T14:30:00Z",
+    "design_version": "1.0.0"
+  },
+
+  "design_ref": {
+    "design_version": "1.0.0",
+    "design_uri": "file://schemas/examples/schelling_stage1_design.json",
+    "deviations_from_design": []
+  },
+
+  "implementation": {
+    "platform": "Mesa 3.0 (Python)",
+    "language": "Python 3.12",
+    "entry_point": "python run.py --config config.yaml",
+    "source_repository": "https://github.com/example/schelling-abm",
+    "commit_hash": "a1b2c3d4e5f6",
+    "dependencies": [
+      { "name": "mesa", "version": "3.0.0", "purpose": "ABM framework" },
+      { "name": "numpy", "version": "1.26.0", "purpose": "Numerical operations" },
+      { "name": "pandas", "version": "2.1.0", "purpose": "Data collection and export" }
+    ],
+    "code_structure": [
+      { "odd_element": "Entity: household", "code_location": "model/agents.py:HouseholdAgent" },
+      { "odd_element": "Entity: grid_cell", "code_location": "Built-in Mesa SingleGrid" },
+      { "odd_element": "Submodel: evaluate_happiness", "code_location": "model/agents.py:45-62:evaluate_happiness()" },
+      { "odd_element": "Submodel: relocate", "code_location": "model/agents.py:64-78:relocate()" },
+      { "odd_element": "Submodel: update_metrics", "code_location": "model/model.py:90-105:update_metrics()" },
+      { "odd_element": "Process overview (schedule)", "code_location": "model/model.py:50-70:step()" },
+      { "odd_element": "Initialization", "code_location": "model/model.py:15-48:__init__()" },
+      { "odd_element": "Observation", "code_location": "model/model.py:107-130:DataCollector setup" }
+    ]
+  },
+
+  "initialization": {
+    "entity_creation": [
+      {
+        "entity_type": "household",
+        "how_many": "parameter n_agents (default: density * grid_width * grid_height)",
+        "initial_state": [
+          { "variable": "type", "method": "random-distribution", "specification": "Bernoulli(0.5) → 'A' or 'B' with equal probability" },
+          { "variable": "location", "method": "spatial-assignment", "specification": "Uniform random placement on vacant grid cells" },
+          { "variable": "happy", "method": "calculated", "specification": "Evaluated immediately after placement using evaluate_happiness submodel" }
+        ],
+        "spatial_placement": "Each agent placed on a randomly chosen vacant cell. Placement order is arbitrary."
+      }
+    ],
+    "is_case_specific": false,
+    "scenario_variation": "Experiments vary the similarity_threshold parameter (0.0–1.0) and density (0.5–0.95). Initialization method remains constant; only parameter values change.",
+    "rationale": "Random initial placement creates a well-mixed starting condition, so any segregation in the output is attributable to the model dynamics, not initial conditions."
+  },
+
+  "input_data": {
+    "has_input_data": false
+  },
+
+  "submodels": [
+    {
+      "name": "evaluate_happiness",
+      "description": "Determines whether a household is happy based on its local neighborhood composition.",
+      "specification_type": "pseudocode",
+      "specification": "neighbors ← all households in Moore neighborhood (8 cells, toroidal)\nif |neighbors| == 0:\n  happy ← true  // no neighbors = happy by convention\nelse:\n  same_type_count ← count(n in neighbors where n.type == self.type)\n  same_type_fraction ← same_type_count / |neighbors|\n  happy ← (same_type_fraction >= similarity_threshold)",
+      "parameters_used": ["similarity_threshold"],
+      "state_variables_read": ["household.type", "household.location", "grid_cell.occupant"],
+      "state_variables_written": ["household.happy"],
+      "rationale": "Direct implementation of Schelling's threshold rule. The edge case of zero neighbors (isolated agent) defaults to happy, following the NetLogo convention."
+    },
+    {
+      "name": "relocate",
+      "description": "Unhappy households move to a random vacant cell.",
+      "specification_type": "pseudocode",
+      "specification": "if not self.happy:\n  vacant_cells ← all grid cells where occupant is null\n  if |vacant_cells| > 0:\n    target ← random choice from vacant_cells\n    old_cell.occupant ← null\n    target.occupant ← self\n    self.location ← target.coordinates",
+      "parameters_used": [],
+      "state_variables_read": ["household.happy"],
+      "state_variables_written": ["household.location", "grid_cell.occupant"],
+      "rationale": "Agents relocate to a random vacant cell without evaluating the destination, following Schelling's original specification. This is the simplest relocation rule and makes the strongest theoretical point."
+    },
+    {
+      "name": "update_metrics",
+      "description": "Computes global metrics after all agents have had the opportunity to move.",
+      "specification_type": "equation",
+      "specification": "tick ← tick + 1\npercent_happy ← count(h in households where h.happy) / |households|\nsegregation_index ← mean(same_type_fraction(h) for h in households)",
+      "parameters_used": [],
+      "state_variables_read": ["household.happy"],
+      "state_variables_written": ["environment.tick", "environment.percent_happy", "environment.segregation_index"]
+    }
+  ],
+
+  "parameters": [
+    {
+      "name": "similarity_threshold",
+      "meaning": "Minimum fraction of same-type neighbors for a household to be happy.",
+      "units": "proportion (0-1)",
+      "type": "float",
+      "default_value": 0.3,
+      "range_analyzed": "0.0 to 0.8 in steps of 0.05",
+      "source": "Schelling 1971; default chosen to demonstrate segregation from mild preference.",
+      "used_in_submodels": ["evaluate_happiness"]
+    },
+    {
+      "name": "density",
+      "meaning": "Fraction of grid cells initially occupied by households.",
+      "units": "proportion (0-1)",
+      "type": "float",
+      "default_value": 0.76,
+      "range_analyzed": "0.5 to 0.95",
+      "source": "NetLogo Segregation model default; provides enough vacancy for movement.",
+      "used_in_submodels": []
+    },
+    {
+      "name": "grid_width",
+      "meaning": "Number of cells in each dimension of the square grid.",
+      "units": "cells",
+      "type": "integer",
+      "default_value": 51,
+      "range_analyzed": "21, 51, 101",
+      "source": "51 is standard for this model class; tested at other sizes for robustness.",
+      "used_in_submodels": []
+    }
+  ],
+
+  "verification": {
+    "tests": [
+      { "name": "threshold-0-all-happy", "type": "unit", "description": "When similarity_threshold=0, all agents are immediately happy and no movement occurs.", "status": "pass" },
+      { "name": "threshold-1-all-unhappy", "type": "unit", "description": "When similarity_threshold=1.0 and both types exist, agents with any different-type neighbor are unhappy.", "status": "pass" },
+      { "name": "toroidal-wrap", "type": "unit", "description": "Agent at (0,0) correctly detects neighbor at (grid_width-1, 0).", "status": "pass" },
+      { "name": "netlogo-baseline-comparison", "type": "pattern-reproduction", "description": "Segregation index at threshold=0.3 matches NetLogo model within 5% over 100 runs.", "status": "pass" }
+    ],
+    "submodel_explorations": [
+      {
+        "submodel": "evaluate_happiness",
+        "description": "Plot showing same_type_fraction vs. happy for various threshold values, confirming correct threshold behavior.",
+        "result_uri": "results/verification/happiness_threshold_plot.png"
+      }
+    ]
+  }
+}
